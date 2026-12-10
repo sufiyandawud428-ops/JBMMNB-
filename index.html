@@ -527,3 +527,67 @@ window.firebaseLoadNews = async function () {
     const admin = await isCurrentUserAdmin(auth.currentUser);
     allNews.innerHTML = items.length ? items.map(x => {
       const imageUrl = /^https:\/\//i.test(x.image || "") ? x.image 
+      return `<div class="listitem"><b>${esc(x.title)}</b><div class="small">${esc(x.dateText || "Beeksisa")} • ${esc(x.by || "")}</div><p class="muted">${esc(x.body)}</p>${imageUrl ? `<img src="${esc(imageUrl)}" alt="Suuraa beeksisaa" style="width:100%;border-radius:10px" onerror="this.style.display='none'">` : ""}${admin ? `<button class="btn red full" style="margin-top:8px" onclick="deleteAnnouncement('${esc(x.id)}')">Beeksisa haqi</button>` : ""}</div>`;
+    }).join("") : '<p class="muted">Beeksisni hin jiru.</p>';
+    homeNews.innerHTML = items.length ? `<b>${esc(items[0].title)}</b><p class="muted">${esc(items[0].body)}</p>` : "Ammaaf beeksisni hin jiru.";
+    if (window.applyAppLanguage) window.applyAppLanguage();
+  } catch (error) {
+    console.error(error);
+    allNews.textContent = error.code === "permission-denied"
+      ? "Beeksisa dubbisuuf Firestore Rules sirreessi."
+      : "Beeksisa fe'uun hin milkoofne: " + error.message;
+    homeNews.textContent = "Beeksisa fe'uun hin milkoofne.";
+  }
+};
+
+window.firebasePublishNews = async function () {
+  const user = auth.currentUser;
+  if (!user) { alert("Dura seeni."); return; }
+  try {
+    if (!(await isCurrentUserAdmin(user))) { alert("Admin qofa beeksisa maxxansuu danda'a."); return; }
+    const title = document.getElementById("newsTitle").value.trim();
+    const body = document.getElementById("newsText").value.trim();
+    const image = document.getElementById("newsImage").value.trim();
+    if (!title || !body) { alert("Mata duree fi ibsa guuti."); return; }
+    if (image && !/^https:\/\//i.test(image)) { alert("URL suuraa https:// irraa jalqabuu qaba."); return; }
+    await addDoc(collection(db, "announcements"), {
+      title, body, image, by: user.email || "Admin",
+      dateText: new Date().toLocaleString(),
+      createdAt: serverTimestamp()
+    });
+    document.getElementById("newsTitle").value = "";
+    document.getElementById("newsText").value = "";
+    document.getElementById("newsImage").value = "";
+    await window.firebaseLoadNews();
+    alert("Beeksisni Firestore keessatti maxxanfame.");
+  } catch (error) {
+    console.error(error);
+    alert(error.code === "permission-denied"
+      ? "Maxxansuun hin milkoofne. Firestore Rules fi mirga Admin ilaali."
+      : "Dogoggorri uumame: " + error.message);
+  }
+};
+
+window.deleteAnnouncement = async function (announcementId) {
+  const user = auth.currentUser;
+  if (!user || !confirm("Beeksisa kana haquu barbaaddaa?")) return;
+  try {
+    if (!(await isCurrentUserAdmin(user))) { alert("Admin qofa beeksisa haquu danda'a."); return; }
+    await deleteDoc(doc(db, "announcements", announcementId));
+    await window.firebaseLoadNews();
+    alert("Beeksisni haqameera.");
+  } catch (error) {
+    console.error(error);
+    alert(error.code === "permission-denied"
+      ? "Haqiinsa hin milkoofne. Firestore Rules ilaali."
+      : "Beeksisa haquun hin milkoofne: " + error.message);
+  }
+};
+
+window.firebaseLogout = async function () {
+  try { await signOut(auth); }
+  catch (error) { console.error("Firebase sign out failed:", error); }
+};
+</script>
+
+</body></html>
